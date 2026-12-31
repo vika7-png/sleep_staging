@@ -1,0 +1,24 @@
+# Raw data and databases
+data/
+*.duckdb
+*.duckdb.wal
+
+# Planning document, kept local
+PRD*
+
+# Credentials
+.env
+.env.*
+*.pem
+*.key
+credentials*
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# macOS and Word
+.DS_Store
+*.docx
+~$*
