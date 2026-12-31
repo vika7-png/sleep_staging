@@ -16,6 +16,7 @@ import numpy as np
 from sklearn.metrics import f1_score
 
 import config
+from src.load import SEGMENT_SECONDS
 from src.train import STAGES, predictions_path
 
 MODELS = ["logistic", "xgboost", "average"]  # simplest first
@@ -294,6 +295,7 @@ def run(names):
         "people": len(np.unique(any_data["subject"])),
         "nights": len(np.unique(np.stack([any_data["subject"], any_data["night"]]), axis=1).T),
         "segments": len(any_data["stage"]),
+        "segment_seconds": SEGMENT_SECONDS,
         "error_limit": HEADLINE_LIMIT,
         "resamples": RESAMPLES,
         "headline_model": headline_model(models),
