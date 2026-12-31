@@ -13,6 +13,7 @@ import config
 from src.load import available_nights, load_night
 
 DB_PATH = config.DATA_DIR / "sleep.duckdb"
+ALL_SUBJECTS = sorted({*config.PROJECT_SUBJECTS, *config.BENCHMARK_SUBJECTS})
 
 SFREQ = 100
 WINDOW = 400  # samples: 4-second windows, half overlapping
@@ -135,6 +136,6 @@ def save_table(nights, path):
 
 if __name__ == "__main__":
     with ProcessPoolExecutor(max_workers=4) as pool:
-        nights = list(pool.map(night_table, available_nights(config.PROJECT_SUBJECTS)))
+        nights = list(pool.map(night_table, available_nights(ALL_SUBJECTS)))
     save_table(nights, DB_PATH)
     print(f"Saved {sum(len(n['stage']) for n in nights):,} rows to {DB_PATH}")
