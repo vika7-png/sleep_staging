@@ -16,12 +16,13 @@ import numpy as np
 from sklearn.metrics import f1_score
 
 import config
-from src.train import MODELS, STAGES, predictions_path
+from src.train import STAGES, predictions_path
 
+MODELS = ["logistic", "xgboost", "average"]  # simplest first
 ERROR_LIMITS = [0.05, 0.10]
 HEADLINE_LIMIT = 0.05
 RESAMPLES = 1000
-SIMPLER_MODEL_MARGIN = 0.01  # prefer logistic regression if within this share
+SIMPLER_MODEL_MARGIN = 0.01  # a more complex model must gain more than this share
 SHARE_GRID = np.linspace(0.05, 1, 96)
 METRICS_PATH = config.RESULTS_DIR / "metrics.json"
 FAULTY_NIGHT = (35, 1)  # Pz-Oz is a near copy of the EOG channel
@@ -208,16 +209,23 @@ def evaluate(data):
 
 
 def headline_model(models):
-    """Pick on inner results: logistic regression unless XGBoost clearly beats it."""
-    if len(models) == 1:
-        return next(iter(models))
-    gain = models["xgboost"]["inner_share"] - models["logistic"]["inner_share"]
-    return "xgboost" if gain > SIMPLER_MODEL_MARGIN else "logistic"
+    """Pick on inner results: the simplest model unless a later one clearly wins."""
+    best = None
+    for name in [m for m in MODELS if m in models]:
+        if best is None or (
+            models[name]["inner_share"] - models[best]["inner_share"] > SIMPLER_MODEL_MARGIN
+        ):
+            best = name
+    return best
 
 
 INK, MUTED, GRID = "#191919", "#666666", "#e4e4e4"
-COLORS = {"logistic": "#f47230", "xgboost": "#257de0"}
-NAMES = {"logistic": "Logistic regression", "xgboost": "XGBoost"}
+COLORS = {"logistic": "#f47230", "xgboost": "#257de0", "average": "#00b894"}
+NAMES = {
+    "logistic": "Logistic regression",
+    "xgboost": "XGBoost",
+    "average": "Average of the two",
+}
 
 
 def draw_curve(metrics, arrays, path):
@@ -243,12 +251,13 @@ def draw_curve(metrics, arrays, path):
             f"Aim: {float(limit):.0%} error\n{p['share']:.0%} auto-scored, "
             f"{p['error']:.1%} wrong",
             (p["share"], p["error"]), xytext=(12, -40), textcoords="offset points",
-            ha="left", color=INK, fontsize=10,
+            ha="left", color=INK, fontsize=9,
         )
     ax.set_xlim(0, 1)
     ax.set_ylim(0, None)
     ax.xaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
     ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    ax.yaxis.set_major_locator(plt.MultipleLocator(0.05))
     ax.set_xlabel("Share of segments auto-scored", color=MUTED)
     ax.set_ylabel("Auto-scored segments that are wrong", color=MUTED)
     ax.set_title("How much sleep scoring can be automated, and at what error",
@@ -263,6 +272,14 @@ def draw_curve(metrics, arrays, path):
 
 
 def load_predictions(name):
+    """Load one model's predictions, or average the two trained models."""
+    if name == "average":
+        first, second = load_predictions("logistic"), load_predictions("xgboost")
+        for key in ("subject", "night", "segment"):
+            if not np.array_equal(first[key], second[key]):
+                raise ValueError("The two models' predictions are not aligned")
+        proba = [k for k in first if k.endswith(("_outer", "_inner"))]
+        return first | {k: (first[k] + second[k]) / 2 for k in proba}
     with np.load(predictions_path(name)) as saved:
         return dict(saved)
 

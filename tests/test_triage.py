@@ -71,3 +71,12 @@ def test_held_out_labels_cannot_change_their_own_threshold(fake_predictions):
     assert choice_before[0] == choice_after[0]
     for limit in triage.ERROR_LIMITS:
         assert (before[limit][held_out] == after[limit][held_out]).all()
+
+
+def test_simplest_model_wins_unless_clearly_beaten():
+    def pick(**shares):
+        return triage.headline_model({k: {"inner_share": v} for k, v in shares.items()})
+
+    assert pick(logistic=0.500, xgboost=0.505, average=0.509) == "logistic"
+    assert pick(logistic=0.50, xgboost=0.55, average=0.555) == "xgboost"
+    assert pick(logistic=0.50, xgboost=0.55, average=0.57) == "average"
